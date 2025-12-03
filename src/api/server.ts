@@ -71,5 +71,5 @@ export const startServer = (port: number = 3000) => {
 };
 
 // Start server if run directly
-// Note: import.meta check removed for compatibility
-// You can start the server by importing and calling startServer() directly
+const port = parseInt(process.env.PORT || '3000', 10);
+startServer(port);
