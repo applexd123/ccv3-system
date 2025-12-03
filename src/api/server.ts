@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import dotenv from 'dotenv';
 import charactersRouter from './routes/characters.js';
 import promptsRouter from './routes/prompts.js';
+import extensionsRouter from './routes/extensions.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 // Load environment variables
@@ -34,6 +35,7 @@ export const createApp = (): Express => {
   // API routes
   app.use('/api/characters', charactersRouter);
   app.use('/api/prompts', promptsRouter);
+  app.use('/api', extensionsRouter);
 
   // Error handlers
   app.use(notFoundHandler);
@@ -53,6 +55,7 @@ export const startServer = (port: number = 3000) => {
     console.log(`📚 Health check: http://localhost:${port}/health`);
     console.log(`📝 Characters API: http://localhost:${port}/api/characters`);
     console.log(`🎯 Prompts API: http://localhost:${port}/api/prompts`);
+    console.log(`🔌 Extensions API: http://localhost:${port}/api/extensions`);
   });
 
   // Graceful shutdown

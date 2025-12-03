@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,55 +7,43 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// =============================================================================
-// Character Cards (Raw JSON storage)
-// =============================================================================
-
 model CharacterCard {
   id           BigInt    @id @default(autoincrement())
   rawData      Json      @map("raw_data")
-  spec         String?   @map("spec")
-  specVersion  String?   @map("spec_version")
-  name         String?   @map("name")
-  creator      String?   @map("creator")
-  importFormat String    @map("import_format")
+  spec         String?   @default(dbgenerated("(raw_data ->> 'spec'::text)")) @map("spec") @db.VarChar(50)
+  specVersion  String?   @default(dbgenerated("(raw_data ->> 'spec_version'::text)")) @map("spec_version") @db.VarChar(20)
+  name         String?   @default(dbgenerated("((raw_data -> 'data'::text) ->> 'name'::text)")) @map("name") @db.VarChar(255)
+  creator      String?   @default(dbgenerated("((raw_data -> 'data'::text) ->> 'creator'::text)")) @map("creator") @db.VarChar(255)
+  importFormat String    @map("import_format") @db.VarChar(20)
   importSource String?   @map("import_source")
-  dataHash     String    @default("") @map("data_hash")
+  dataHash     String    @unique @map("data_hash") @db.VarChar(64)
   isParsed     Boolean   @default(false) @map("is_parsed")
   parseError   String?   @map("parse_error")
-  parsedAt     DateTime? @map("parsed_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  deletedAt    DateTime? @map("deleted_at")
+  parsedAt     DateTime? @map("parsed_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   character Character?
 
-  @@index([name])
-  @@index([creator])
-  @@index([dataHash])
-  @@index([isParsed])
   @@map("character_cards")
 }
 
-// =============================================================================
-// Characters (Structured data)
-// =============================================================================
-
 model Character {
   id                       BigInt   @id @default(autoincrement())
-  characterCardId          BigInt   @unique @map("character_card_id")
-  name                     String
+  characterCardId          BigInt   @unique(map: "uq_characters_card_id") @map("character_card_id")
+  name                     String   @db.VarChar(255)
   description              String   @default("")
-  nickname                 String?
-  creator                  String   @default("")
-  characterVersion         String   @default("") @map("character_version")
-  tags                     Json     @default("[]")
-  source                   Json     @default("[]")
+  nickname                 String?  @db.VarChar(255)
+  creator                  String   @default("") @db.VarChar(255)
+  characterVersion         String   @default("") @map("character_version") @db.VarChar(50)
+  tags                     Json?    @default("[]")
+  source                   Json?    @default("[]")
   firstMes                 String   @default("") @map("first_mes")
-  alternateGreetings       Json     @default("[]") @map("alternate_greetings")
-  groupOnlyGreetings       Json     @default("[]") @map("group_only_greetings")
+  alternateGreetings       Json?    @default("[]") @map("alternate_greetings")
+  groupOnlyGreetings       Json?    @default("[]") @map("group_only_greetings")
   creatorNotes             String   @default("") @map("creator_notes")
-  creatorNotesMultilingual Json     @default("{}") @map("creator_notes_multilingual")
+  creatorNotesMultilingual Json?    @default("{}") @map("creator_notes_multilingual")
   systemPrompt             String   @default("") @map("system_prompt")
   postHistoryInstructions  String   @default("") @map("post_history_instructions")
   personality              String   @default("")
@@ -66,153 +51,133 @@ model Character {
   mesExample               String   @default("") @map("mes_example")
   creationDate             BigInt?  @map("creation_date")
   modificationDate         BigInt?  @map("modification_date")
-  createdAt                DateTime @default(now()) @map("created_at")
-  updatedAt                DateTime @updatedAt @map("updated_at")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   characterCard CharacterCard     @relation(fields: [characterCardId], references: [id], onDelete: Cascade)
   assets        CharacterAsset[]
   lorebook      Lorebook?
 
-  @@index([characterCardId])
-  @@index([name])
-  @@index([creator])
-  @@index([createdAt])
+  @@index([characterCardId], map: "idx_characters_card_id")
+  @@index([createdAt], map: "idx_characters_created_at")
+  @@index([creator], map: "idx_characters_creator")
+  @@index([name], map: "idx_characters_name")
   @@map("characters")
 }
 
-// =============================================================================
-// Character Assets
-// =============================================================================
-
 model CharacterAsset {
-  id          BigInt    @id @default(autoincrement())
-  characterId BigInt    @map("character_id")
-  assetType   String    @map("asset_type")
+  id          BigInt   @id @default(autoincrement())
+  characterId BigInt   @map("character_id")
+  assetType   String   @map("asset_type")
   uri         String
   name        String
   ext         String
-  orderIndex  Int       @default(0) @map("order_index")
-  fileSize    BigInt?   @map("file_size")
+  orderIndex  Int      @default(0) @map("order_index")
+  fileSize    BigInt?  @map("file_size")
   width       Int?
   height      Int?
-  mimeType    String?   @map("mime_type")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  mimeType    String?  @map("mime_type")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
 
-  @@index([characterId])
-  @@index([characterId, assetType])
-  @@index([characterId, assetType, name])
+  @@index([characterId], map: "idx_assets_character_id")
+  @@index([characterId, assetType, name], map: "idx_assets_name")
+  @@index([characterId, assetType], map: "idx_assets_type")
   @@map("character_assets")
 }
 
-// =============================================================================
-// Lorebooks
-// =============================================================================
-
 model Lorebook {
-  id                BigInt    @id @default(autoincrement())
-  characterId       BigInt    @unique @map("character_id")
-  name              String?
+  id                BigInt   @id @default(autoincrement())
+  characterId       BigInt   @unique(map: "uq_lorebooks_character") @map("character_id")
+  name              String?  @db.VarChar(255)
   description       String?
-  scanDepth         Int?      @map("scan_depth")
-  tokenBudget       Int?      @map("token_budget")
-  recursiveScanning Boolean?  @map("recursive_scanning")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  scanDepth         Int?     @map("scan_depth")
+  tokenBudget       Int?     @map("token_budget")
+  recursiveScanning Boolean? @map("recursive_scanning")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   character Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
   entries   LorebookEntry[]
 
-  @@index([characterId])
+  @@index([characterId], map: "idx_lorebooks_character_id")
   @@map("lorebooks")
 }
 
-// =============================================================================
-// Lorebook Entries
-// =============================================================================
-
 model LorebookEntry {
-  id              BigInt   @id @default(autoincrement())
-  lorebookId      BigInt   @map("lorebook_id")
-  entryId         String?  @map("entry_id")
-  name            String?
-  comment         String?
-  keys            Json
-  secondaryKeys   Json?    @map("secondary_keys")
-  content         String
-  enabled         Boolean  @default(true)
-  useRegex        Boolean  @default(false) @map("use_regex")
-  caseSensitive   Boolean? @map("case_sensitive")
-  constant        Boolean?
-  selective       Boolean?
-  insertionOrder  Int      @map("insertion_order")
-  priority        Int?
-  position        String?
-  decorators      Json     @default("[]")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id             BigInt   @id @default(autoincrement())
+  lorebookId     BigInt   @map("lorebook_id")
+  entryId        String?  @map("entry_id") @db.VarChar(255)
+  name           String?  @db.VarChar(255)
+  comment        String?
+  keys           Json
+  secondaryKeys  Json?    @map("secondary_keys")
+  content        String
+  enabled        Boolean  @default(true)
+  useRegex       Boolean  @default(false) @map("use_regex")
+  caseSensitive  Boolean? @map("case_sensitive")
+  constant       Boolean?
+  selective      Boolean?
+  insertionOrder Int      @map("insertion_order")
+  priority       Int?
+  position       String?  @db.VarChar(50)
+  decorators     Json?    @default("[]")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   lorebook Lorebook @relation(fields: [lorebookId], references: [id], onDelete: Cascade)
 
-  @@index([lorebookId])
-  @@index([lorebookId, enabled])
-  @@index([lorebookId, insertionOrder])
+  @@index([lorebookId, enabled], map: "idx_entries_enabled")
+  @@index([lorebookId, insertionOrder], map: "idx_entries_insertion_order")
+  @@index([lorebookId], map: "idx_entries_lorebook_id")
   @@map("lorebook_entries")
 }
 
-// =============================================================================
-// Extensions
-// =============================================================================
-
 model Extension {
-  id            BigInt    @id @default(autoincrement())
-  entityType    String    @map("entity_type")
-  entityId      BigInt    @map("entity_id")
-  appName       String    @map("app_name")
-  extensionKey  String    @map("extension_key")
-  valueType     String    @map("value_type")
-  valueString   String?   @map("value_string")
-  valueText     String?   @map("value_text")
-  valueNumber   Decimal?  @map("value_number")
-  valueBoolean  Boolean?  @map("value_boolean")
-  valueJson     Json?     @map("value_json")
+  id            BigInt   @id @default(autoincrement())
+  entityType    String   @map("entity_type") @db.VarChar(50)
+  entityId      BigInt   @map("entity_id")
+  appName       String   @map("app_name") @db.VarChar(100)
+  extensionKey  String   @map("extension_key") @db.VarChar(255)
+  valueType     String   @map("value_type") @db.VarChar(20)
+  valueString   String?  @map("value_string") @db.VarChar(1000)
+  valueText     String?  @map("value_text")
+  valueNumber   Decimal? @map("value_number") @db.Decimal
+  valueBoolean  Boolean? @map("value_boolean")
+  valueJson     Json?    @map("value_json")
   description   String?
-  isPublic      Boolean   @default(true) @map("is_public")
-  schemaVersion String?   @map("schema_version")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  isPublic      Boolean? @default(true) @map("is_public")
+  schemaVersion String?  @map("schema_version") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([entityType, entityId, appName, extensionKey])
-  @@index([entityType, entityId])
-  @@index([appName])
-  @@index([entityType, entityId, appName, extensionKey])
+  @@unique([entityType, entityId, appName, extensionKey], map: "uq_extensions_entity_app_key")
+  @@index([appName], map: "idx_extensions_app")
+  @@index([entityType, entityId], map: "idx_extensions_entity")
+  @@index([entityType, entityId, appName, extensionKey], map: "idx_extensions_key")
   @@map("extensions")
 }
 
-// =============================================================================
-// Extension Schemas
-// =============================================================================
-
 model ExtensionSchema {
   id              BigInt   @id @default(autoincrement())
-  appName         String   @map("app_name")
-  appVersion      String   @map("app_version")
-  entityType      String   @map("entity_type")
-  extensionKey    String   @map("extension_key")
-  valueType       String   @map("value_type")
-  isRequired      Boolean  @default(false) @map("is_required")
+  appName         String   @map("app_name") @db.VarChar(100)
+  appVersion      String   @map("app_version") @db.VarChar(20)
+  entityType      String   @map("entity_type") @db.VarChar(50)
+  extensionKey    String   @map("extension_key") @db.VarChar(255)
+  valueType       String   @map("value_type") @db.VarChar(20)
+  isRequired      Boolean? @default(false) @map("is_required")
   defaultValue    String?  @map("default_value")
   validationRules Json?    @map("validation_rules")
-  label           String?
+  label           String?  @db.VarChar(255)
   description     String?
   examples        Json?
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([appName, appVersion, entityType, extensionKey])
-  @@index([appName, appVersion])
-  @@index([entityType, extensionKey])
+  @@unique([appName, appVersion, entityType, extensionKey], map: "uq_extension_schemas")
+  @@index([appName, appVersion], map: "idx_extension_schemas_app")
+  @@index([entityType, extensionKey], map: "idx_extension_schemas_entity_key")
   @@map("extension_schemas")
 }

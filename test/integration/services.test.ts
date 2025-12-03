@@ -11,11 +11,12 @@ describe('Services Integration', () => {
   });
 
   describe('CharacterService', () => {
-    const testCard: CharacterCardV3 = {
+    // Create unique test data to avoid data_hash conflicts
+    const createTestCard = (): CharacterCardV3 => ({
       spec: 'chara_card_v3',
       spec_version: '3.0',
       data: {
-        name: 'Test Character',
+        name: `Test Character ${Date.now()}-${Math.random()}`,
         description: 'A test character for integration tests',
         personality: 'Friendly and helpful',
         scenario: 'Testing environment',
@@ -25,11 +26,13 @@ describe('Services Integration', () => {
         creator: 'Test Suite',
         character_version: '1.0.0',
       },
-    };
+    });
 
     let createdCharacterId: number;
+    let testCard: CharacterCardV3;
 
     test('validates character card', () => {
+      testCard = createTestCard();
       const result = characterService.validateCard(testCard);
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
@@ -50,10 +53,11 @@ describe('Services Integration', () => {
     });
 
     test('creates character', async () => {
+      testCard = createTestCard();
       const character = await characterService.create({ card: testCard });
 
       expect(character).toBeDefined();
-      expect(character.name).toBe('Test Character');
+      expect(character.name).toBe(testCard.data.name);
       expect(character.description).toBe('A test character for integration tests');
 
       createdCharacterId = Number(character.id);
@@ -63,7 +67,7 @@ describe('Services Integration', () => {
       const character = await characterService.getById(createdCharacterId);
 
       expect(character).toBeDefined();
-      expect(character?.name).toBe('Test Character');
+      expect(character?.name).toBe(testCard.data.name);
     });
 
     test('lists characters', async () => {
@@ -112,14 +116,16 @@ describe('Services Integration', () => {
 
   describe('PromptService', () => {
     let testCharacterId: number;
+    let testCharacterName: string;
 
     beforeAll(async () => {
-      // Create a test character with lorebook
+      // Create a test character with lorebook (unique name to avoid data_hash conflicts)
+      testCharacterName = `Alice-${Date.now()}-${Math.random()}`;
       const card: CharacterCardV3 = {
         spec: 'chara_card_v3',
         spec_version: '3.0',
         data: {
-          name: 'Alice',
+          name: testCharacterName,
           description: 'A helpful AI assistant',
           personality: 'Friendly and creative',
           scenario: 'Helping users with their questions',
@@ -157,7 +163,7 @@ describe('Services Integration', () => {
       });
 
       expect(prompt).toBeDefined();
-      expect(prompt.systemPrompt).toContain('Alice');
+      expect(prompt.systemPrompt).toContain(testCharacterName);
       expect(prompt.messages).toBeInstanceOf(Array);
       expect(prompt.tokens.total).toBeGreaterThan(0);
     });
@@ -172,7 +178,7 @@ describe('Services Integration', () => {
       expect(response).toBeDefined();
       expect(response.prompt).toBeDefined();
       expect(response.character).toBeDefined();
-      expect(response.character.name).toBe('Alice');
+      expect(response.character.name).toBe(testCharacterName);
     });
 
     test('includes lorebook entries when relevant', async () => {
@@ -194,7 +200,7 @@ describe('Services Integration', () => {
         'Bob'
       );
 
-      expect(result).toBe('Hello Alice! I am Bob.');
+      expect(result).toBe(`Hello ${testCharacterName}! I am Bob.`);
     });
 
     test('gets prompt preview', async () => {
@@ -249,12 +255,13 @@ describe('Services Integration', () => {
 
   describe('Service Integration', () => {
     test('character and prompt services work together', async () => {
-      // Create character
+      // Create character with unique name to avoid data_hash conflicts
+      const charName = `Integration Test Char ${Date.now()}-${Math.random()}`;
       const card: CharacterCardV3 = {
         spec: 'chara_card_v3',
         spec_version: '3.0',
         data: {
-          name: 'Integration Test Char',
+          name: charName,
           description: 'Test character',
           personality: 'Friendly',
           scenario: 'Testing',
@@ -274,7 +281,7 @@ describe('Services Integration', () => {
       });
 
       expect(prompt).toBeDefined();
-      expect(prompt.systemPrompt).toContain('Integration Test Char');
+      expect(prompt.systemPrompt).toContain(charName);
       expect(prompt.messages.length).toBeGreaterThanOrEqual(1);
 
       // Check CBS was applied - either in first message or user message

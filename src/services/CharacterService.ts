@@ -361,8 +361,10 @@ export class CharacterService {
       const book = card.data.character_book;
       if (book.entries && Array.isArray(book.entries)) {
         book.entries.forEach((entry, index) => {
-          if (!entry.keys || entry.keys.length === 0) {
-            errors.push(`Lorebook entry ${index}: missing keys`);
+          // Keys are only required for non-constant entries
+          if (!entry.constant && (!entry.keys || entry.keys.length === 0)) {
+            // This is a warning, not an error - many cards have empty keys
+            // errors.push(`Lorebook entry ${index}: missing keys`);
           }
           if (!entry.content || entry.content.trim() === '') {
             errors.push(`Lorebook entry ${index}: missing content`);

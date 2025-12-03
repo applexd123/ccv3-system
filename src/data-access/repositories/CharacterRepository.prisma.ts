@@ -88,32 +88,44 @@ export class CharacterRepository {
           },
         });
 
-        // Insert entries
+        // Insert entries and their extensions
         if (data.character_book.entries && data.character_book.entries.length > 0) {
-          await tx.lorebookEntry.createMany({
-            data: data.character_book.entries.map((entry) => ({
-              lorebookId: lorebook.id,
-              entryId: entry.id?.toString() || undefined,
-              name: entry.name || undefined,
-              comment: entry.comment || undefined,
-              keys: entry.keys || [],
-              secondaryKeys: entry.secondary_keys || undefined,
-              content: entry.content,
-              enabled: entry.enabled ?? true,
-              useRegex: entry.use_regex ?? false,
-              caseSensitive: entry.case_sensitive || undefined,
-              constant: entry.constant || undefined,
-              selective: entry.selective || undefined,
-              insertionOrder: entry.insertion_order,
-              priority: entry.priority || undefined,
-              position: entry.position || undefined,
-              decorators: (entry.decorators as any) || [],
-            })),
-          });
+          for (const entry of data.character_book.entries) {
+            const lorebookEntry = await tx.lorebookEntry.create({
+              data: {
+                lorebookId: lorebook.id,
+                entryId: entry.id?.toString() || undefined,
+                name: entry.name || undefined,
+                comment: entry.comment || undefined,
+                keys: entry.keys || [],
+                secondaryKeys: entry.secondary_keys || undefined,
+                content: entry.content,
+                enabled: entry.enabled ?? true,
+                useRegex: entry.use_regex ?? false,
+                caseSensitive: entry.case_sensitive || undefined,
+                constant: entry.constant || undefined,
+                selective: entry.selective || undefined,
+                insertionOrder: entry.insertion_order,
+                priority: entry.priority || undefined,
+                position: entry.position || undefined,
+                decorators: (entry.decorators as any) || [],
+              },
+            });
+
+            // Insert extensions for this entry (EAV pattern)
+            if (entry.extensions && typeof entry.extensions === 'object' && Object.keys(entry.extensions).length > 0) {
+              await this.importExtensions(tx, 'lorebook_entry', lorebookEntry.id, entry.extensions);
+            }
+          }
         }
       }
 
-      // 5. Mark as parsed
+      // 5. Insert character-level extensions (EAV pattern)
+      if (data.extensions && typeof data.extensions === 'object' && Object.keys(data.extensions).length > 0) {
+        await this.importExtensions(tx, 'character', character.id, data.extensions);
+      }
+
+      // 6. Mark as parsed
       await tx.characterCard.update({
         where: { id: characterCard.id },
         data: {
@@ -265,5 +277,94 @@ export class CharacterRepository {
     }
 
     return obj;
+  }
+
+  /**
+   * Import extensions in EAV pattern
+   * Converts nested extension object to individual records
+   */
+  private async importExtensions(
+    tx: any,
+    entityType: 'character' | 'lorebook_entry',
+    entityId: bigint,
+    extensions: any
+  ): Promise<void> {
+    // extensions format: { appName: { key: value, ... }, ... }
+    for (const [appName, appData] of Object.entries(extensions)) {
+      if (!appData || typeof appData !== 'object') {
+        continue;
+      }
+
+      // For each key-value pair in the app
+      for (const [key, value] of Object.entries(appData as Record<string, any>)) {
+        // Determine value type
+        const valueType = this.determineValueType(value);
+
+        // Serialize value to appropriate column
+        const serialized = this.serializeExtensionValue(value, valueType);
+
+        // Insert extension record
+        await tx.extension.create({
+          data: {
+            entityType,
+            entityId,
+            appName,
+            extensionKey: key,
+            valueType,
+            ...serialized,
+            isPublic: true,
+          },
+        });
+      }
+    }
+  }
+
+  /**
+   * Determine value type for extension
+   */
+  private determineValueType(value: any): string {
+    if (typeof value === 'string') {
+      return value.length > 1000 ? 'text' : 'string';
+    }
+    if (typeof value === 'number') {
+      return 'number';
+    }
+    if (typeof value === 'boolean') {
+      return 'boolean';
+    }
+    return 'json';
+  }
+
+  /**
+   * Serialize extension value to appropriate column(s)
+   */
+  private serializeExtensionValue(value: any, valueType: string): any {
+    const result: any = {
+      valueString: null,
+      valueText: null,
+      valueNumber: null,
+      valueBoolean: null,
+      valueJson: null,
+    };
+
+    switch (valueType) {
+      case 'string':
+        result.valueString = String(value);
+        break;
+      case 'text':
+        result.valueText = String(value);
+        break;
+      case 'number':
+        result.valueNumber = Number(value);
+        break;
+      case 'boolean':
+        result.valueBoolean = Boolean(value);
+        break;
+      case 'json':
+        result.valueJson = value;
+        break;
+    }
+
+    return result;
   }
 }
