@@ -1,0 +1,218 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// Character Cards (Raw JSON storage)
+// =============================================================================
+
+model CharacterCard {
+  id           BigInt    @id @default(autoincrement())
+  rawData      Json      @map("raw_data")
+  spec         String?   @map("spec")
+  specVersion  String?   @map("spec_version")
+  name         String?   @map("name")
+  creator      String?   @map("creator")
+  importFormat String    @map("import_format")
+  importSource String?   @map("import_source")
+  dataHash     String    @default("") @map("data_hash")
+  isParsed     Boolean   @default(false) @map("is_parsed")
+  parseError   String?   @map("parse_error")
+  parsedAt     DateTime? @map("parsed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  character Character?
+
+  @@index([name])
+  @@index([creator])
+  @@index([dataHash])
+  @@index([isParsed])
+  @@map("character_cards")
+}
+
+// =============================================================================
+// Characters (Structured data)
+// =============================================================================
+
+model Character {
+  id                       BigInt   @id @default(autoincrement())
+  characterCardId          BigInt   @unique @map("character_card_id")
+  name                     String
+  description              String   @default("")
+  nickname                 String?
+  creator                  String   @default("")
+  characterVersion         String   @default("") @map("character_version")
+  tags                     Json     @default("[]")
+  source                   Json     @default("[]")
+  firstMes                 String   @default("") @map("first_mes")
+  alternateGreetings       Json     @default("[]") @map("alternate_greetings")
+  groupOnlyGreetings       Json     @default("[]") @map("group_only_greetings")
+  creatorNotes             String   @default("") @map("creator_notes")
+  creatorNotesMultilingual Json     @default("{}") @map("creator_notes_multilingual")
+  systemPrompt             String   @default("") @map("system_prompt")
+  postHistoryInstructions  String   @default("") @map("post_history_instructions")
+  personality              String   @default("")
+  scenario                 String   @default("")
+  mesExample               String   @default("") @map("mes_example")
+  creationDate             BigInt?  @map("creation_date")
+  modificationDate         BigInt?  @map("modification_date")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  characterCard CharacterCard     @relation(fields: [characterCardId], references: [id], onDelete: Cascade)
+  assets        CharacterAsset[]
+  lorebook      Lorebook?
+
+  @@index([characterCardId])
+  @@index([name])
+  @@index([creator])
+  @@index([createdAt])
+  @@map("characters")
+}
+
+// =============================================================================
+// Character Assets
+// =============================================================================
+
+model CharacterAsset {
+  id          BigInt    @id @default(autoincrement())
+  characterId BigInt    @map("character_id")
+  assetType   String    @map("asset_type")
+  uri         String
+  name        String
+  ext         String
+  orderIndex  Int       @default(0) @map("order_index")
+  fileSize    BigInt?   @map("file_size")
+  width       Int?
+  height      Int?
+  mimeType    String?   @map("mime_type")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([characterId])
+  @@index([characterId, assetType])
+  @@index([characterId, assetType, name])
+  @@map("character_assets")
+}
+
+// =============================================================================
+// Lorebooks
+// =============================================================================
+
+model Lorebook {
+  id                BigInt    @id @default(autoincrement())
+  characterId       BigInt    @unique @map("character_id")
+  name              String?
+  description       String?
+  scanDepth         Int?      @map("scan_depth")
+  tokenBudget       Int?      @map("token_budget")
+  recursiveScanning Boolean?  @map("recursive_scanning")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  character Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  entries   LorebookEntry[]
+
+  @@index([characterId])
+  @@map("lorebooks")
+}
+
+// =============================================================================
+// Lorebook Entries
+// =============================================================================
+
+model LorebookEntry {
+  id              BigInt   @id @default(autoincrement())
+  lorebookId      BigInt   @map("lorebook_id")
+  entryId         String?  @map("entry_id")
+  name            String?
+  comment         String?
+  keys            Json
+  secondaryKeys   Json?    @map("secondary_keys")
+  content         String
+  enabled         Boolean  @default(true)
+  useRegex        Boolean  @default(false) @map("use_regex")
+  caseSensitive   Boolean? @map("case_sensitive")
+  constant        Boolean?
+  selective       Boolean?
+  insertionOrder  Int      @map("insertion_order")
+  priority        Int?
+  position        String?
+  decorators      Json     @default("[]")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  lorebook Lorebook @relation(fields: [lorebookId], references: [id], onDelete: Cascade)
+
+  @@index([lorebookId])
+  @@index([lorebookId, enabled])
+  @@index([lorebookId, insertionOrder])
+  @@map("lorebook_entries")
+}
+
+// =============================================================================
+// Extensions
+// =============================================================================
+
+model Extension {
+  id            BigInt    @id @default(autoincrement())
+  entityType    String    @map("entity_type")
+  entityId      BigInt    @map("entity_id")
+  appName       String    @map("app_name")
+  extensionKey  String    @map("extension_key")
+  valueType     String    @map("value_type")
+  valueString   String?   @map("value_string")
+  valueText     String?   @map("value_text")
+  valueNumber   Decimal?  @map("value_number")
+  valueBoolean  Boolean?  @map("value_boolean")
+  valueJson     Json?     @map("value_json")
+  description   String?
+  isPublic      Boolean   @default(true) @map("is_public")
+  schemaVersion String?   @map("schema_version")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@unique([entityType, entityId, appName, extensionKey])
+  @@index([entityType, entityId])
+  @@index([appName])
+  @@index([entityType, entityId, appName, extensionKey])
+  @@map("extensions")
+}
+
+// =============================================================================
+// Extension Schemas
+// =============================================================================
+
+model ExtensionSchema {
+  id              BigInt   @id @default(autoincrement())
+  appName         String   @map("app_name")
+  appVersion      String   @map("app_version")
+  entityType      String   @map("entity_type")
+  extensionKey    String   @map("extension_key")
+  valueType       String   @map("value_type")
+  isRequired      Boolean  @default(false) @map("is_required")
+  defaultValue    String?  @map("default_value")
+  validationRules Json?    @map("validation_rules")
+  label           String?
+  description     String?
+  examples        Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([appName, appVersion, entityType, extensionKey])
+  @@index([appName, appVersion])
+  @@index([entityType, extensionKey])
+  @@map("extension_schemas")
+}
