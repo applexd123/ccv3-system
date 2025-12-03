@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { prisma } from '../prisma.js';
 import {
   CharacterCardV3,
@@ -20,11 +21,15 @@ export class CharacterRepository {
   ): Promise<number> {
     const result = await prisma.$transaction(async (tx) => {
       // 1. Insert raw character card
+      const cardJson = JSON.stringify(card);
+      const dataHash = await this.hashData(cardJson);
+
       const characterCard = await tx.characterCard.create({
         data: {
           rawData: card as any,
           importFormat: format,
           isParsed: false,
+          dataHash,
         },
       });
 
@@ -226,6 +231,13 @@ export class CharacterRepository {
     });
 
     return characters.map((c) => this.convertBigIntToNumber(c)) as CharacterRow[];
+  }
+
+  /**
+   * Helper: Generate hash for data deduplication
+   */
+  private async hashData(data: string): Promise<string> {
+    return createHash('sha256').update(data).digest('hex');
   }
 
   /**
