@@ -181,3 +181,20 @@ model ExtensionSchema {
   @@index([entityType, extensionKey], map: "idx_extension_schemas_entity_key")
   @@map("extension_schemas")
 }
+
+model ExtensionJsonb {
+  id            BigInt   @id @default(autoincrement())
+  entityType    String   @map("entity_type") @db.VarChar(50)
+  entityId      BigInt   @map("entity_id")
+  appName       String   @map("app_name") @db.VarChar(100)
+  extensionData Json     @default("{}") @map("extension_data")
+  isPublic      Boolean? @default(true) @map("is_public")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([entityType, entityId, appName], map: "uq_extensions_jsonb_entity_app")
+  @@index([entityType, entityId], map: "idx_extensions_jsonb_entity")
+  @@index([appName], map: "idx_extensions_jsonb_app")
+  @@index([entityType, isPublic], map: "idx_extensions_jsonb_public")
+  @@map("extensions_jsonb")
+}
